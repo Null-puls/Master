@@ -1828,7 +1828,7 @@ function updAdopt() {
   $('dlWav').title = $('dlMp3').title = dl ? '' : 'Speichern ist in dieser Ansicht nicht verfügbar';
   if (!k) { b.disabled = true; b.textContent = 'Stil oben auswählen'; }
   else if (!done) { b.disabled = false; b.textContent = '⚙ Mastern mit „' + label(k) + '“'; b.title = ''; }
-  $('mp3btn').hidden = true; $('gdSave').hidden = !(done && MCP);
+  $('mp3btn').hidden = true; $('gdSave').hidden = !(done && hasDrive());
   const sum = $('actSum'); sum.innerHTML = '';
   if (done && S.orig && S.master) {
     sum.append('✓ Gemastert mit '); sum.appendChild(el('b', '„' + label(k) + '“'));
@@ -1999,7 +1999,7 @@ async function addFile(f) {
 async function openSong(rec) {
   NOAUDIO = null;
   const blob = await idb.get(rec.id);
-  if (!blob) { NOAUDIO = rec.id; aV.pause(); S = migrate(rec); resetVersions(); showWork(true); renderAll(); renderVers(); aV.removeAttribute('src'); status('Das Audio liegt nicht auf diesem Gerät. Zieh die Datei von „' + rec.name + '“ einfach nochmal rein' + (MCP ? ' oder hol sie mit „☁ Aus Google Drive öffnen“.' : '.')); return; }
+  if (!blob) { NOAUDIO = rec.id; aV.pause(); S = migrate(rec); resetVersions(); showWork(true); renderAll(); renderVers(); aV.removeAttribute('src'); status('Das Audio liegt nicht auf diesem Gerät. Zieh die Datei von „' + rec.name + '“ einfach nochmal rein' + (hasDrive() ? ' oder hol sie mit „☁ Aus Google Drive öffnen“.' : '.')); return; }
   return openAudio(rec, blob);
 }
 
@@ -2610,7 +2610,7 @@ function albPanel(folder) {
   const n3 = tr.filter(r => ALB.mp3[r.id]).length, dl3 = el('button', '⬇ Album als MP3 (' + n3 + '/' + tr.length + ')'); dl3.type = 'button';
   dl3.disabled = !n3 || ALB.busy || !dl; dl3.title = 'Alle gemasterten Songs als MP3 (320 kbps) in einer ZIP, mit Tracknummern'; dl3.onclick = () => albDownload(folder, 'mp3');
   const lab = el('span', 'Stil:', 'mute'); c.append(lab, sl, go, dlb, dl3);
-  if (MCP) { const gb = el('button', '☁ Album in Drive (MP3)'); gb.type = 'button'; gb.disabled = !n3 || ALB.busy; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
+  if (hasDrive()) { const gb = el('button', REST ? '☁ Album in Drive (WAV + MP3)' : '☁ Album in Drive (MP3)'); gb.type = 'button'; gb.disabled = !n3 || ALB.busy; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
   box.appendChild(c);
   const fxl = el('label'); fxl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;cursor:pointer'; const fxc = el('input'); fxc.type = 'checkbox'; fxc.checked = ALB.autoFix; fxc.disabled = ALB.busy; fxc.onchange = () => { ALB.autoFix = fxc.checked; };
   fxl.append(fxc, ' 🧹 Störgeräusche automatisch reparieren (Knackser, Übersteuerung, Brummen). Aussetzer werden nur angezeigt, weil ein Break gewollt sein kann.'); fxl.style.fontSize = '14px'; box.appendChild(fxl);
@@ -3335,6 +3335,8 @@ document.addEventListener('keydown', e => {
 let MCP = null, GD = { ok: false, fileArgs: false, folder: null, sel: new Set(), list: [], q: '', busy: false, msg: '' };
 const GDS = 'Google Drive', MAXUP = 16 * 1024 * 1024;
 function gdErr(e) { const c = e && e.code;
+  if (c === 'auth' || c === 'net') return e.message;
+  if (c === 'http') return e.status === 403 ? 'Google Drive hat den Zugriff verweigert. Bitte abmelden und neu anmelden (alle Häkchen erlauben).' : 'Google Drive: ' + e.message;
   if (c === 'server_not_connected' || c === 'not_in_manifest') return 'Google Drive ist in deinem Claude-Konto nicht verbunden. In claude.ai unter Einstellungen → Konnektoren „Google Drive“ hinzufügen.';
   if (c === 'needs_reauth') return 'Google Drive muss neu verbunden werden: claude.ai → Einstellungen → Konnektoren.';
   if (c === 'approval_required' || c === 'consent_required') return 'Bitte die Abfrage von Claude erlauben, dann noch einmal klicken.';
@@ -3343,6 +3345,74 @@ function gdErr(e) { const c = e && e.code;
   if (c === 'blocked_by_policy') return 'Google Drive ist für dein Konto gesperrt.';
   return 'Google Drive: ' + ((e && e.message) || 'Fehler'); }
 const gdCall = (tool, input) => MCP.callTool(GDS, tool, input, { cache: false });
+/* Zwei Wege zu Drive: über Claude (MCP) oder direkt über Google (eigene Webseite, REST) */
+let REST = null; const hasDrive = () => !!(MCP || REST);
+const GCID = '511634793836-cdai7rsl20ssm5urb6h8u64pmu5v7lif.apps.googleusercontent.com';
+const GSCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
+const GFIELDS = 'nextPageToken,files(id,name,mimeType,size,modifiedTime)';
+const gq = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+function restInit() {
+  REST = { tok: null, exp: 0, client: null, wait: null };
+  const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+  sc.onload = () => { try { REST.client = google.accounts.oauth2.initTokenClient({ client_id: GCID, scope: GSCOPE,
+    callback: r => { const w = REST.wait; REST.wait = null; if (!w) return; if (r && r.access_token) { REST.tok = r.access_token; REST.exp = Date.now() + ((+r.expires_in || 3600) - 120) * 1000; w.res(); } else w.rej({ code: 'auth', message: (r && (r.error_description || r.error)) || 'Anmeldung abgebrochen' }); },
+    error_callback: e => { const w = REST.wait; REST.wait = null; if (w) w.rej({ code: 'auth', message: e && e.type === 'popup_closed' ? 'Anmeldung abgebrochen' : e && e.type === 'popup_failed_to_open' ? 'Anmelde-Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.' : 'Anmeldung ging nicht' }); } }); } catch (e) {} };
+  document.head.appendChild(sc);
+}
+// muss direkt im Klick aufgerufen werden (vor jedem await), sonst blockt der Browser das Anmelde-Fenster
+function gdAuth() {
+  if (!REST) return Promise.resolve();
+  if (REST.tok && Date.now() < REST.exp) return Promise.resolve();
+  if (!REST.client) return Promise.reject({ code: 'auth', message: 'Google-Anmeldung lädt noch. Bitte in ein paar Sekunden nochmal tippen.' });
+  return new Promise((res, rej) => { REST.wait = { res, rej }; REST.client.requestAccessToken({ prompt: REST.tok ? '' : 'select_account' }); });
+}
+async function gapi(url, opt) {
+  opt = opt || {}; opt.headers = Object.assign({ Authorization: 'Bearer ' + REST.tok }, opt.headers || {});
+  const r = await fetch(url.startsWith('http') ? url : 'https://www.googleapis.com/drive/v3/' + url, opt);
+  if (r.status === 401) { REST.tok = null; throw { code: 'auth', message: 'Anmeldung abgelaufen. Bitte nochmal tippen.' }; }
+  if (!r.ok) { let m = 'Fehler ' + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e) {} throw { code: 'http', status: r.status, message: m }; }
+  return r;
+}
+const restFile = f => ({ id: f.id, name: f.name || 'Ohne Namen', mime: f.mimeType || '', size: +(f.size || 0), mod: f.modifiedTime || '' });
+async function restList(q, max) {
+  let out = [], tok;
+  for (let n = 0; n < 5; n++) { const u = 'files?pageSize=200&fields=' + encodeURIComponent(GFIELDS) + '&q=' + encodeURIComponent(q) + (tok ? '&pageToken=' + encodeURIComponent(tok) : '');
+    const j = await (await gapi(u)).json(); out = out.concat((j.files || []).map(restFile)); tok = j.nextPageToken; if (!tok || out.length >= (max || 600)) break; }
+  return out;
+}
+const DB = { // einheitliche Drive-Befehle für beide Wege
+  children: id => REST ? restList("'" + gq(id) + "' in parents and trashed = false") : gdList("parentId = '" + id + "' and trashed = false"),
+  search: t => REST ? restList("name contains '" + gq(t) + "' and trashed = false", 200) : gdList("title contains '" + t.replace(/'/g, "\\'") + "' and trashed = false", 100),
+  async findFolder(name, parent) {
+    if (REST) return (await restList("name = '" + gq(name) + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" + (parent ? " and '" + gq(parent) + "' in parents" : ''), 5))[0];
+    const r = await gdCall('search_files', { query: "title = '" + name.replace(/'/g, "\\'") + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" + (parent ? " and parentId = '" + parent + "'" : ''), pageSize: 5, excludeContentSnippets: true });
+    return gdFiles(r.payload)[0]; },
+  async mkFolder(name, parent) {
+    if (REST) { const j = await (await gapi('files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ name, mimeType: 'application/vnd.google-apps.folder' }, parent ? { parents: [parent] } : {})) })).json(); return j.id; }
+    const c = await gdCall('create_file', Object.assign({ title: name, mimeType: 'application/vnd.google-apps.folder', contentMimeType: 'application/vnd.google-apps.folder' }, parent ? { parentId: parent } : {}));
+    return c.payload && (c.payload.id || (c.payload.file && c.payload.file.id)); },
+  async download(f, onp) {
+    if (REST) { const r = await gapi('files/' + encodeURIComponent(f.id) + '?alt=media');
+      const len = +r.headers.get('Content-Length') || f.size || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
+      if (!rd) return r.blob(); const parts = []; let got = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (onp && len) onp(got / len); }
+      return new Blob(parts, { type: f.mime || 'audio/mpeg' }); }
+    const r = await gdCall('download_file_content', { fileId: f.id }); const b = b64Of(r); if (b.length < 1000) throw { message: 'Keine Audiodaten erhalten' };
+    return b64ToBlob(b, f.mime || 'audio/mpeg'); },
+  upload: (blob, name, type, parent, onp) => REST ? restUpload(blob, name, type, parent, onp) : gdUpload(blob, name, type, parent)
+};
+async function restUpload(blob, name, type, parent, onp) {
+  const meta = JSON.stringify({ name, mimeType: type, parents: parent ? [parent] : undefined });
+  const r = await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(blob.size) }, body: meta });
+  const loc = r.headers.get('Location');
+  if (!loc) { // Rückfall: alles in einem Rutsch
+    const fd = new FormData(); fd.append('metadata', new Blob([meta], { type: 'application/json' })); fd.append('file', blob);
+    return (await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd })).json(); }
+  return new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open('PUT', loc); x.setRequestHeader('Content-Type', type);
+    x.upload.onprogress = e => { if (onp && e.lengthComputable) onp(e.loaded / e.total); };
+    x.onload = () => x.status < 300 ? res(JSON.parse(x.responseText || '{}')) : rej({ code: 'http', status: x.status, message: 'Hochladen ging nicht (' + x.status + ')' });
+    x.onerror = () => rej({ code: 'net', message: 'Keine Verbindung. Bitte Internet prüfen und nochmal versuchen.' }); x.send(blob); });
+}
 function gdFiles(pl) { const arr = Array.isArray(pl) ? pl : pl && (pl.files || pl.items || pl.results || Object.values(pl).find(v => Array.isArray(v))) || [];
   return arr.filter(f => f && f.id).map(f => ({ id: f.id, name: f.title || f.name || 'Ohne Namen', mime: f.mimeType || '', size: +(f.fileSize || f.size || 0), mod: f.modifiedTime || f.modifiedDate || '' })); }
 function b64Of(res) { // find the file content in whatever shape the connector returns
@@ -3353,10 +3423,8 @@ function b64Of(res) { // find the file content in whatever shape the connector r
 function b64ToBlob(b, type) { b = b.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/'); const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); }
 async function gdFolder(sub) {
   const findOrMake = async (title, parent) => {
-    const q = "title = '" + title.replace(/'/g, "\\'") + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" + (parent ? " and parentId = '" + parent + "'" : '');
-    const r = await gdCall('search_files', { query: q, pageSize: 5, excludeContentSnippets: true }); const f = gdFiles(r.payload)[0]; if (f) return f.id;
-    const c = await gdCall('create_file', Object.assign({ title, mimeType: 'application/vnd.google-apps.folder', contentMimeType: 'application/vnd.google-apps.folder' }, parent ? { parentId: parent } : {}));
-    const id = c.payload && (c.payload.id || (c.payload.file && c.payload.file.id)); if (!id) throw { message: 'Ordner konnte nicht angelegt werden' }; return id; };
+    const f = await DB.findFolder(title, parent); if (f) return f.id;
+    const id = await DB.mkFolder(title, parent); if (!id) throw { message: 'Ordner konnte nicht angelegt werden' }; return id; };
   if (!GD.folder) GD.folder = await findOrMake('NullPuls Master');
   return sub ? findOrMake(sub, GD.folder) : GD.folder;
 }
@@ -3369,22 +3437,28 @@ async function gdUpload(blob, name, type, parent) {
   return gdCall('create_file', Object.assign(base, { base64Content: btoa(bin) }));
 }
 async function gdSaveSong() {
-  const b = $('gdSave'); b.disabled = true; const k = S.chosen;
-  let blob; try { status('MP3 wird für Google Drive vorbereitet …'); blob = await callM('mp3', { kbps: 320 }); }
-  catch (e) { status('MP3 konnte nicht erstellt werden: ' + (e.message || e)); b.disabled = false; return; }
+  const auth = gdAuth(); const b = $('gdSave'); b.disabled = true;
+  try { await auth; } catch (e) { status(gdErr(e)); b.disabled = false; return; }
+  const title = safe(S.name).replace(/^NullPuls\s*-?\s*/i, '') || 'Song', base = title + ' (NullPuls Master)', pct = p => ' ' + Math.round(p * 100) + ' %';
+  let mp3, wav; try { status('MP3 wird vorbereitet …'); mp3 = await callM('mp3', { kbps: 320 }); if (REST) { status('WAV wird vorbereitet …'); wav = await callM('wavplain', {}); } }
+  catch (e) { status('Datei konnte nicht erstellt werden: ' + (e.message || e)); b.disabled = false; return; }
   try {
-    const title = safe(S.name).replace(/^NullPuls\s*-?\s*/i, '') || 'Song', name = title + ' (NullPuls Master).mp3';
-    status('Wird in Google Drive gespeichert …'); await gdUpload(blob, name, 'audio/mpeg', await gdFolder());
-    status('☁ In Google Drive gespeichert: Ordner „NullPuls Master“ → „' + name + '“.');
+    const dir = await gdFolder();
+    if (wav) await DB.upload(wav, base + '.wav', 'audio/wav', dir, p => status('☁ WAV wird hochgeladen …' + pct(p)));
+    await DB.upload(mp3, base + '.mp3', 'audio/mpeg', dir, p => status('☁ MP3 wird hochgeladen …' + pct(p)));
+    status('☁ In Google Drive gespeichert: Ordner „NullPuls Master“ → „' + base + (wav ? '“ als WAV und MP3.' : '.mp3“.'));
   } catch (e) { status(e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e)); }
   b.disabled = false;
 }
 async function gdSaveAlbum(folder) {
-  const tr = albTracks(folder), files = tr.map(r => ALB.mp3[r.id]).filter(Boolean); if (!files.length) return;
+  const auth = gdAuth(); const tr = albTracks(folder), files = tr.map(r => ALB.mp3[r.id]).filter(Boolean);
+  if (REST) tr.forEach(r => { const w = ALB.files[r.id]; if (w && /\.wav$/i.test(w.name)) files.push(w); });
+  if (!files.length) return;
   ALB.msg = '☁ Album wird in Google Drive gespeichert …'; renderShelf();
-  try { const dir = await gdFolder(folder); let n = 0;
-    for (const f of files) { ALB.msg = '☁ ' + (++n) + '/' + files.length + ': ' + f.name; renderShelf(); await gdUpload(f.blob, f.name, 'audio/mpeg', dir); }
-    ALB.msg = '☁ Album in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' MP3).';
+  try { await auth; const dir = await gdFolder(folder); let n = 0;
+    for (const f of files) { n++; const lab = '☁ ' + n + '/' + files.length + ': ' + f.name; ALB.msg = lab; renderShelf();
+      await DB.upload(f.blob, f.name, /\.wav$/i.test(f.name) ? 'audio/wav' : 'audio/mpeg', dir, p => { ALB.msg = lab + ' · ' + Math.round(p * 100) + ' %'; renderShelf(); }); }
+    ALB.msg = '☁ Album in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' Dateien).';
   } catch (e) { ALB.msg = e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e); }
   renderShelf();
 }
@@ -3399,7 +3473,7 @@ async function gdList(query, max) {
 }
 async function gdGo(path) {
   GD.mode = 'folder'; GD.path = path; GD.busy = true; GD.msg = 'Ordner wird geladen …'; renderGd();
-  try { const id = path[path.length - 1].id, all = await gdList("parentId = '" + id + "' and trashed = false");
+  try { const id = path[path.length - 1].id, all = await DB.children(id);
     const by = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true });
     const folders = all.filter(isFolder).sort(by), audio = all.filter(isAudio).sort(by);
     GD.list = folders.concat(audio); GD.other = all.length - GD.list.length;
@@ -3410,23 +3484,24 @@ async function gdGo(path) {
 async function gdStart() {
   if (GD.path) return gdGo(GD.path);
   const root = { id: 'root', name: 'Meine Ablage' };
-  try { if (!GD.folder) { const r = await gdCall('search_files', { query: "title = 'NullPuls Master' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", pageSize: 5, excludeContentSnippets: true }); const f = gdFiles(r.payload)[0]; if (f) GD.folder = f.id; } } catch (e) {}
+  try { if (!GD.folder) { const f = await DB.findFolder('NullPuls Master'); if (f) GD.folder = f.id; } } catch (e) { GD.list = []; GD.msg = gdErr(e); renderGd(); return; }
   return gdGo(GD.folder ? [root, { id: GD.folder, name: 'NullPuls Master' }] : [root]);
 }
 async function gdSearch() {
   if (!GD.q.trim()) return gdStart();
   GD.mode = 'search'; GD.busy = true; GD.msg = 'Suche in Google Drive …'; renderGd();
-  try { const all = await gdList("title contains '" + GD.q.trim().replace(/'/g, "\\'") + "' and trashed = false", 100);
+  try { const all = await DB.search(GD.q.trim());
     GD.list = all.filter(f => isFolder(f) || isAudio(f)); GD.other = 0; GD.msg = GD.list.length ? '' : 'Nichts gefunden.';
   } catch (e) { GD.list = []; GD.msg = gdErr(e); }
   GD.busy = false; renderGd();
 }
 async function gdOpenSel() {
+  try { await gdAuth(); } catch (e) { GD.msg = gdErr(e); renderGd(); return; }
   const picks = GD.list.filter(f => GD.sel.has(f.id)); if (!picks.length) return; const out = [];
   GD.busy = true;
   for (let i = 0; i < picks.length; i++) { const f = picks[i]; GD.msg = '☁ Lade ' + (i + 1) + '/' + picks.length + ': ' + f.name + ' …'; renderGd();
-    try { const r = await gdCall('download_file_content', { fileId: f.id }); const b = b64Of(r); if (b.length < 1000) throw { message: 'Keine Audiodaten erhalten' };
-      out.push(new File([b64ToBlob(b, f.mime || 'audio/mpeg')], f.name, { type: f.mime || 'audio/mpeg' })); }
+    try { const blob = await DB.download(f, p => { GD.msg = '☁ Lade ' + (i + 1) + '/' + picks.length + ': ' + f.name + ' … ' + Math.round(p * 100) + ' %'; renderGd(); });
+      out.push(new File([blob], f.name, { type: f.mime || 'audio/mpeg' })); }
     catch (e) { GD.busy = false; GD.msg = f.name + ': ' + gdErr(e); renderGd(); if (!out.length) return; break; } }
   GD.busy = false; GD.msg = ''; GD.sel.clear(); $('gdBox').hidden = true;
   const alb = GD.mode === 'folder' && GD.path && GD.path.length > 1 ? GD.path[GD.path.length - 1].name : '';
@@ -3461,12 +3536,16 @@ function renderGd() {
     all.onclick = () => { const on = !audio.every(f => GD.sel.has(f.id)); audio.forEach(f => on ? GD.sel.add(f.id) : GD.sel.delete(f.id)); renderGd(); };
     const n = GD.sel.size, ob = el('button', n > 1 ? '☁ ' + n + ' Songs als Album öffnen' : '☁ Öffnen', 'adopt'); ob.type = 'button'; ob.disabled = !n || GD.busy; ob.onclick = gdOpenSel;
     row.append(all, ob); box.appendChild(row); }
-  box.appendChild(el('div', 'Tipp: Sehr große WAV-Dateien gehen besser über „Datei auswählen“ → Google Drive.', 'gs mute'));
+  if (!REST) box.appendChild(el('div', 'Tipp: Sehr große WAV-Dateien gehen besser über „Datei auswählen“ → Google Drive.', 'gs mute'));
+  else if (REST.tok) { const lo = el('button', 'Von Google abmelden', 'linkbtn'); lo.type = 'button'; lo.onclick = () => { try { google.accounts.oauth2.revoke(REST.tok, () => {}); } catch (e) {} REST.tok = null; GD.folder = null; GD.path = null; GD.list = []; GD.msg = 'Abgemeldet.'; renderGd(); }; box.appendChild(lo); }
 }
-$('gdOpen').onclick = () => { const b = $('gdBox'); b.hidden = !b.hidden; if (!b.hidden) { GD.q = NOAUDIO && S ? S.name : ''; renderGd(); gdSearch(); b.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+$('gdOpen').onclick = () => { const auth = gdAuth(); const b = $('gdBox'); b.hidden = !b.hidden; if (b.hidden) return;
+  GD.q = NOAUDIO && S ? S.name : ''; GD.list = []; GD.msg = REST && !REST.tok ? 'Anmeldung bei Google …' : ''; renderGd(); b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  auth.then(() => gdSearch(), e => { GD.msg = gdErr(e); renderGd(); }); };
 $('gdSave').onclick = gdSaveSong;
 
 /* ---------- boot ---------- */
+if (/(^|\.)github\.io$/.test(location.hostname)) { restInit(); $('gdOpen').hidden = false; const sm = $('gdSave').querySelector('small'); if (sm) sm.textContent = 'WAV + MP3 in „NullPuls Master“'; }
 songs = lsLoad(); renderShelf();
 $('storeNote').textContent = 'Regal wird geladen …';
 (async () => {
