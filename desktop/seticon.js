@@ -1,0 +1,15 @@
+const fs = require('fs'), RE = require('resedit');
+const exePath = process.argv[2], icoPath = process.argv[3];
+const exe = RE.NtExecutable.from(fs.readFileSync(exePath), { ignoreCert: true });
+const res = RE.NtExecutableResource.from(exe);
+const ico = RE.Data.IconFile.from(fs.readFileSync(icoPath));
+const groups = RE.Resource.IconGroupEntry.fromEntries(res.entries);
+const gid = groups.length ? groups[0].id : 1, lang = groups.length ? groups[0].lang : 1033;
+RE.Resource.IconGroupEntry.replaceIconsForResource(res.entries, gid, lang, ico.icons.map(i => i.data));
+const vi = RE.Resource.VersionInfo.fromEntries(res.entries)[0];
+vi.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'NullPuls Master', FileDescription: 'NullPuls Master', CompanyName: 'NullPuls', LegalCopyright: '© NullPuls', OriginalFilename: 'NullPuls Master.exe', InternalName: 'NullPuls Master' });
+vi.setFileVersion(1, 0, 0, 0, 1033); vi.setProductVersion(1, 0, 0, 0, 1033);
+vi.outputToResourceEntries(res.entries);
+res.outputResource(exe);
+fs.writeFileSync(exePath, Buffer.from(exe.generate()));
+console.log('icon + version set');
