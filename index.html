@@ -86,14 +86,14 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .alb .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.alb .bar i{display:block;height:100%;background:var(--glass);transition:width .3s}
 .alb .imp input{min-height:40px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:0 10px;font-size:15px;min-width:200px}
 .alv{display:grid;gap:4px;font-size:13px}
-.alv .r{display:grid;grid-template-columns:minmax(0,1fr) 170px 150px;gap:8px;align-items:center}
+.alv .r{display:grid;grid-template-columns:minmax(0,1fr) 170px 150px auto;gap:8px;align-items:center}
 .alv .r span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alv .lb{position:relative;height:10px;border-radius:99px;background:var(--line)}
 .alv .lb i{position:absolute;top:0;bottom:0;border-radius:99px}
 .alv .lb .a{background:var(--grey)}.alv .lb .b{background:var(--glass);height:6px;top:2px}
 .row .mvb{min-height:30px;min-width:30px;padding:0;font-size:14px}
 .row .st{font-size:12px;margin-left:6px}
-@media (max-width:700px){.alv .r{grid-template-columns:minmax(0,1fr) 110px}.alv .r span:last-child{display:none}}
+@media (max-width:700px){.alv .r{grid-template-columns:minmax(0,1fr) 110px auto}.alv .r > span:nth-child(3){display:none}}
 .fxl .emp{padding:20px;color:var(--mute);font-size:15px}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 .row:hover{background:color-mix(in srgb,var(--glass) 6%,transparent)}
@@ -208,6 +208,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .dlpair .primary small{font-size:12px;font-weight:400;opacity:.9}
 .dlpair .primary.gdb{background:var(--panel);border-color:var(--glass);color:var(--ink)}
 .dlpair .primary.gdb.saved{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#0b1220)}.dlpair .primary.gdb.saved small{color:inherit;opacity:.9}
+.alv .r.hasd{}.drvb{min-height:32px;min-width:44px;padding:0 8px;font-size:14px;border-radius:8px}.drvb.on{border-color:var(--ok);color:var(--ok);font-weight:700}
 .drvok{color:var(--ok);font-weight:600;font-size:14px;margin-top:6px}.savedb{border-color:var(--ok)!important;color:var(--ok)!important;font-weight:700}
 .dlpair .primary.mp3{background:var(--glass);border-color:var(--glass)}
 .primary:disabled{opacity:.5}
@@ -1838,7 +1839,7 @@ function updAdopt() {
     sum.append('✓ Gemastert mit '); sum.appendChild(el('b', '„' + label(k) + '“'));
     sum.append(' · Lautheit ' + nf(S.orig.lufs) + ' → ' + nf(S.master.lufs) + ' LUFS · True Peak ' + nf(S.orig.truePeak) + ' → ' + nf(S.master.truePeak) + ' dBTP');
     const qb = qcBox(); if (qb) sum.appendChild(qb);
-    if (inDrive(S)) sum.appendChild(el('div', '☁ In Google Drive gespeichert · Ordner „NullPuls Master“ · ' + (S.drive.kind || 'MP3') + ' · ' + fmtWhen(S.drive.at), 'drvok'));
+    if (inDrive(S)) sum.appendChild(el('div', '☁ In Google Drive gespeichert · Ordner „' + (S.drive.dir || 'NullPuls Master') + '“ · ' + (S.drive.kind || 'MP3') + ' · ' + fmtWhen(S.drive.at), 'drvok'));
     if (!dl) { const w = el('div', 'Herunterladen ist in dieser Ansicht gesperrt. Öffne den Link in einem normalen Browser (Chrome, Edge, Safari) und melde dich bei Claude an, nicht in WhatsApp, TikTok oder Instagram. Oder nutze die Offline- oder PC-Version.', 'c-warn'); w.style.marginTop = '6px'; w.style.fontSize = '14px'; sum.appendChild(w); }
   } else if (k) sum.append(S.mastered ? 'Dein Master ist „' + label(S.chosen) + '“. Mit „Mastern“ nimmst du stattdessen „' + label(k) + '“.' : 'Wähl oben einen Stil, hör rein, dann auf Mastern klicken.');
   renderSteps();
@@ -2616,7 +2617,7 @@ function albPanel(folder) {
   dl3.disabled = !n3 || ALB.busy || !dl; dl3.title = 'Alle gemasterten Songs als MP3 (320 kbps) in einer ZIP, mit Tracknummern'; dl3.onclick = () => albDownload(folder, 'mp3');
   const lab = el('span', 'Stil:', 'mute'); c.append(lab, sl, go, dlb, dl3);
   const nd = tr.filter(r => ALB.mp3[r.id] && inDrive(r)).length;
-  if (hasDrive()) { const gb = el('button', nd && nd === n3 ? '✓ Album in Drive (' + nd + '/' + tr.length + ')' : REST ? '☁ Album in Drive (WAV + MP3)' : '☁ Album in Drive (MP3)'); if (nd && nd === n3) gb.className = 'savedb'; gb.type = 'button'; gb.disabled = !n3 || ALB.busy; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
+  if (hasDrive()) { const gb = el('button', nd && nd === n3 ? '✓ Alle Songs in Drive (' + nd + '/' + tr.length + ')' : '☁ Alle Songs in Drive (' + n3 + (REST ? ' · WAV + MP3)' : ' · MP3)')); if (nd && nd === n3) gb.className = 'savedb'; gb.type = 'button'; gb.disabled = !n3 || ALB.busy || ALB.up; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
   box.appendChild(c);
   const fxl = el('label'); fxl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;cursor:pointer'; const fxc = el('input'); fxc.type = 'checkbox'; fxc.checked = ALB.autoFix; fxc.disabled = ALB.busy; fxc.onchange = () => { ALB.autoFix = fxc.checked; };
   fxl.append(fxc, ' 🧹 Störgeräusche automatisch reparieren (Knackser, Übersteuerung, Brummen). Aussetzer werden nur angezeigt, weil ein Break gewollt sein kann.'); fxl.style.fontSize = '14px'; box.appendChild(fxl);
@@ -2627,10 +2628,14 @@ function albPanel(folder) {
   // loudness overview: before (grey) and after (colour), scale -24..-6 LUFS
   const withM = tr.filter(r => r.orig);
   if (withM.length) { const v = el('div', null, 'alv'), X = l => Math.max(0, Math.min(100, (l + 24) / 18 * 100));
-    withM.forEach(r => { const row = el('div', null, 'r'); row.appendChild(el('span', nn(r.track || 0) + ' ' + r.name + (inDrive(r) ? '  ☁' : '')));
+    withM.forEach(r => { const row = el('div', null, 'r'); row.appendChild(el('span', nn(r.track || 0) + ' ' + r.name));
       const lb = el('div', null, 'lb'), a = el('i', null, 'a'), b = el('i', null, 'b'); a.style.left = '0'; a.style.width = X(r.orig.lufs) + '%'; lb.appendChild(a);
       if (r.master) { b.style.left = '0'; b.style.width = X(r.master.lufs) + '%'; lb.appendChild(b); } lb.title = 'Grau: vorher, farbig: Master';
-      row.append(lb, el('span', nf(r.orig.lufs) + (r.master ? ' → ' + nf(r.master.lufs) : '') + ' LUFS')); v.appendChild(row); });
+      row.append(lb, el('span', nf(r.orig.lufs) + (r.master ? ' → ' + nf(r.master.lufs) : '') + ' LUFS'));
+      if (hasDrive()) { const ok = inDrive(r), has = !!ALB.mp3[r.id], db = el('button', ok ? '✓ ☁' : '☁', 'drvb' + (ok ? ' on' : '')); db.type = 'button';
+        db.disabled = !has || ALB.busy || ALB.up; db.title = !has ? 'Erst „Ganzes Album mastern“, dann kannst du einzelne Songs nach Drive speichern' : ok ? 'Liegt in Google Drive · tippen = nochmal speichern' : 'Nur diesen Song in Google Drive speichern';
+        db.setAttribute('aria-label', '„' + r.name + '“ in Google Drive speichern'); db.onclick = () => gdSaveAlbum(folder, [r.id]); row.appendChild(db); }
+      v.appendChild(row); });
     box.appendChild(v); }
   return box;
 }
@@ -3455,22 +3460,24 @@ async function gdSaveSong() {
     const dir = await gdFolder();
     if (wav) await DB.upload(wav, base + '.wav', 'audio/wav', dir, p => status('☁ WAV wird hochgeladen …' + pct(p)));
     await DB.upload(mp3, base + '.mp3', 'audio/mpeg', dir, p => status('☁ MP3 wird hochgeladen …' + pct(p)));
-    S.drive = { sig: S.mastered, at: Date.now(), kind: wav ? 'WAV + MP3' : 'MP3' }; saveMeta(S); renderShelf();
+    S.drive = { sig: S.mastered, at: Date.now(), kind: wav ? 'WAV + MP3' : 'MP3', dir: 'NullPuls Master' }; saveMeta(S); renderShelf();
     status('☁ In Google Drive gespeichert: Ordner „NullPuls Master“ → „' + base + (wav ? '“ als WAV und MP3.' : '.mp3“.'));
   } catch (e) { status(e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e)); }
   b.disabled = false; updAdopt();
 }
-async function gdSaveAlbum(folder) {
-  const auth = gdAuth(); const tr = albTracks(folder), files = tr.map(r => ALB.mp3[r.id]).filter(Boolean);
-  if (REST) tr.forEach(r => { const w = ALB.files[r.id]; if (w && /\.wav$/i.test(w.name)) files.push(w); });
+async function gdSaveAlbum(folder, only) {
+  if (ALB.busy || ALB.up) return;
+  const auth = gdAuth(); const tr = albTracks(folder).filter(r => !only || only.includes(r.id)), files = [];
+  tr.forEach(r => { const w = ALB.files[r.id]; if (REST && w && /\.wav$/i.test(w.name)) files.push(w); if (ALB.mp3[r.id]) files.push(ALB.mp3[r.id]); });
   if (!files.length) return;
-  ALB.msg = '☁ Album wird in Google Drive gespeichert …'; renderShelf();
+  ALB.folder = folder; ALB.up = true; ALB.msg = '☁ ' + (only ? '„' + tr[0].name + '“' : 'Album') + ' wird in Google Drive gespeichert …'; renderShelf();
   try { await auth; const dir = await gdFolder(folder); let n = 0;
     for (const f of files) { n++; const lab = '☁ ' + n + '/' + files.length + ': ' + f.name; ALB.msg = lab; renderShelf();
       await DB.upload(f.blob, f.name, /\.wav$/i.test(f.name) ? 'audio/wav' : 'audio/mpeg', dir, p => { ALB.msg = lab + ' · ' + Math.round(p * 100) + ' %'; renderShelf(); }); }
-    const now = Date.now(); tr.forEach(r => { if (ALB.mp3[r.id]) { r.drive = { sig: r.mastered || null, at: now, kind: REST ? 'WAV + MP3' : 'MP3' }; if (S && S.id === r.id) S.drive = r.drive; saveMeta(S && S.id === r.id ? S : r); } });
-    ALB.msg = '☁ Album in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' Dateien).'; if (S) updAdopt();
+    const now = Date.now(); tr.forEach(r => { if (ALB.mp3[r.id]) { r.drive = { sig: r.mastered || null, at: now, kind: REST ? 'WAV + MP3' : 'MP3', dir: 'NullPuls Master / ' + folder }; if (S && S.id === r.id) S.drive = r.drive; saveMeta(S && S.id === r.id ? S : r); } });
+    ALB.msg = '☁ ' + (only ? '„' + tr[0].name + '“' : 'Album') + ' in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' Dateien).'; if (S) updAdopt();
   } catch (e) { ALB.msg = e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e); }
+  ALB.up = false;
   renderShelf();
 }
 const isAudio = f => /^audio\//.test(f.mime) || /\.(wav|mp3|flac|m4a|aiff?|ogg)$/i.test(f.name);
