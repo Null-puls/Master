@@ -209,6 +209,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .dlpair .primary.gdb{background:var(--panel);border-color:var(--glass);color:var(--ink)}
 .dlpair .primary.gdb.saved{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#0b1220)}.dlpair .primary.gdb.saved small{color:inherit;opacity:.9}
 .alv .r.hasd{}.drvb{min-height:32px;min-width:44px;padding:0 8px;font-size:14px;border-radius:8px}.drvb.on{border-color:var(--ok);color:var(--ok);font-weight:700}
+.tagl{cursor:pointer;text-decoration:underline;text-underline-offset:2px}.tagd{color:var(--ok)!important;border-color:var(--ok)!important}
 .drvok{color:var(--ok);font-weight:600;font-size:14px;margin-top:6px}.savedb{border-color:var(--ok)!important;color:var(--ok)!important;font-weight:700}
 .dlpair .primary.mp3{background:var(--glass);border-color:var(--glass)}
 .primary:disabled{opacity:.5}
@@ -2539,35 +2540,35 @@ async function albImport(name) {
 function albMove(r, dir) { const arr = albTracks(r.folder); arr.forEach((x, i) => x.track = i + 1); const i = arr.indexOf(r), j = i + dir; if (j < 0 || j >= arr.length) return;
   [arr[i].track, arr[j].track] = [arr[j].track, arr[i].track]; arr.forEach(x => saveMeta(S && S.id === x.id ? Object.assign(S, { track: x.track }) : x)); renderShelf(); }
 const nn = i => String(i).padStart(2, '0');
-async function albMaster(folder) {
-  if (ALB.busy) return; const tr = albTracks(folder); if (!tr.length) return;
-  tr.forEach((x, i) => { x.track = i + 1; });
-  ALB.mp3fail = false; ALB.busy = true; ALB.stop = false; ALB.folder = folder; ALB.files = {}; ALB.mp3 = {}; ALB.done = {}; ALB.report = {}; renderShelf();
+async function albMaster(folder, ids) {
+  if (ALB.busy) return; const all = albTracks(folder); if (!all.length) return;
+  all.forEach((x, i) => { x.track = i + 1; }); const tr = ids ? all.filter(x => ids.includes(x.id)) : all;
+  ALB.mp3fail = false; ALB.busy = true; ALB.stop = false; if (ALB.folder !== folder || !ids) { ALB.files = {}; ALB.mp3 = {}; ALB.done = {}; ALB.report = {}; } ALB.folder = folder; renderShelf();
   try {
     for (let i = 0; i < tr.length; i++) {
       if (ALB.stop) break; const r = songs.find(x => x.id === tr[i].id) || tr[i];
       const k = ALB.style === 'each' ? (r.chosen || 'p:Standard') : ALB.style;
-      ALB.cur = r.id; ALB.prog = i / tr.length; ALB.msg = nn(i + 1) + ' „' + r.name + '“: laden und prüfen …'; renderShelf();
+      ALB.cur = r.id; ALB.prog = i / tr.length; ALB.msg = nn(r.track || i + 1) + ' „' + r.name + '“: laden und prüfen …'; renderShelf();
       r.chosen = k; const blob = await idb.get(r.id); if (!blob) { ALB.done[r.id] = 'fehlt'; continue; }
       await openAudio(r, blob); if (ALB.stop) break;
       // clean up noises automatically (clicks, clipping, hum, DC); dropouts are only reported, a break can be wanted
       if (ALB.autoFix && SCAN && !S.repairOn) {
         const o = { clicks: SCAN.clicksTotal > 0, clips: SCAN.clipsTotal > 0, hum: !!SCAN.hum, dc: !!SCAN.dc, fills: [] };
-        if (o.clicks || o.clips || o.hum || o.dc) { ALB.msg = nn(i + 1) + ' „' + r.name + '“: Störgeräusche reparieren …'; renderShelf();
+        if (o.clicks || o.clips || o.hum || o.dc) { ALB.msg = nn(r.track || i + 1) + ' „' + r.name + '“: Störgeräusche reparieren …'; renderShelf();
           await doRepair(o, true); restartVersions(); try { CHECK = await call('scancheck', { sens: S.scanSens || 'vorsichtig' }); } catch (e) {} }
       }
       if (SCAN) { const fx = (k, a) => a.filter(x => isFixed(k, x.t)).length;
         ALB.report[r.id] = { clicks: [SCAN.clicksTotal, S.repairOn ? fx('clicks', SCAN.clicks) : 0], clips: [SCAN.clipsTotal, S.repairOn ? fx('clips', SCAN.clips) : 0],
           hum: SCAN.hum ? (S.repairOn && CHECK && !CHECK.hum ? 'fixed' : 'found') : null, drops: ((S.orig && S.orig.dropouts) || []).filter(p => !isFixed('drop', p.t)).length }; }
-      ALB.msg = nn(i + 1) + ' „' + r.name + '“: mastern mit „' + label(k) + '“ …'; renderShelf();
+      ALB.msg = nn(r.track || i + 1) + ' „' + r.name + '“: mastern mit „' + label(k) + '“ …'; renderShelf();
       await waitReady(k, 600000); await adopt(k, true); S.saved = false; saveMeta(S); if (ALB.report[r.id]) ALB.report[r.id].qc = S.qc; else ALB.report[r.id] = { clicks: [0, 0], clips: [0, 0], hum: null, drops: 0, qc: S.qc };
-      ALB.msg = nn(i + 1) + ' „' + r.name + '“: WAV schreiben …'; renderShelf();
+      ALB.msg = nn(r.track || i + 1) + ' „' + r.name + '“: WAV schreiben …'; renderShelf();
       const res = await call('wavcrc', {});
       const title = safe(S.name).replace(/^NullPuls\s*-?\s*/i, '') || 'Song';
-      ALB.files[r.id] = { name: nn(i + 1) + ' ' + title + ' (NullPuls Master).wav', blob: res.blob, crc: res.crc, size: res.size };
-      ALB.msg = nn(i + 1) + ' „' + r.name + '“: MP3 kodieren …'; renderShelf();
+      ALB.files[r.id] = { name: nn(r.track || i + 1) + ' ' + title + ' (NullPuls Master).wav', blob: res.blob, crc: res.crc, size: res.size };
+      ALB.msg = nn(r.track || i + 1) + ' „' + r.name + '“: MP3 kodieren …'; renderShelf();
       try { const m3 = await call('mp3', { kbps: 320, crc: true });
-        ALB.mp3[r.id] = { name: nn(i + 1) + ' ' + title + ' (NullPuls Master).mp3', blob: m3.blob, crc: m3.crc, size: m3.size }; } catch (e) { ALB.mp3fail = true; }
+        ALB.mp3[r.id] = { name: nn(r.track || i + 1) + ' ' + title + ' (NullPuls Master).mp3', blob: m3.blob, crc: m3.crc, size: m3.size }; } catch (e) { ALB.mp3fail = true; }
       ALB.done[r.id] = 'ok'; ALB.prog = (i + 1) / tr.length; renderShelf();
     }
     ALB.msg = ALB.stop ? 'Angehalten. Fertige Songs kannst du schon herunterladen.' : '✓ Album fertig gemastert. Jetzt als WAV oder MP3 herunterladen.';
@@ -2617,7 +2618,7 @@ function albPanel(folder) {
   dl3.disabled = !n3 || ALB.busy || !dl; dl3.title = 'Alle gemasterten Songs als MP3 (320 kbps) in einer ZIP, mit Tracknummern'; dl3.onclick = () => albDownload(folder, 'mp3');
   const lab = el('span', 'Stil:', 'mute'); c.append(lab, sl, go, dlb, dl3);
   const nd = tr.filter(r => ALB.mp3[r.id] && inDrive(r)).length;
-  if (hasDrive()) { const gb = el('button', nd && nd === n3 ? '✓ Alle Songs in Drive (' + nd + '/' + tr.length + ')' : '☁ Alle Songs in Drive (' + n3 + (REST ? ' · WAV + MP3)' : ' · MP3)')); if (nd && nd === n3) gb.className = 'savedb'; gb.type = 'button'; gb.disabled = !n3 || ALB.busy || ALB.up; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
+  if (hasDrive()) { const allD = tr.length && tr.every(inDrive); const gb = el('button', allD ? '✓ Alle Songs in Drive (' + nd + '/' + tr.length + ')' : '☁ Alle Songs in Drive (' + tr.length + (REST ? ' · WAV + MP3)' : ' · MP3)')); if (allD) gb.className = 'savedb'; gb.type = 'button'; gb.disabled = !tr.some(r => r.master || ALB.mp3[r.id]) || ALB.busy || ALB.up; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
   box.appendChild(c);
   const fxl = el('label'); fxl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;cursor:pointer'; const fxc = el('input'); fxc.type = 'checkbox'; fxc.checked = ALB.autoFix; fxc.disabled = ALB.busy; fxc.onchange = () => { ALB.autoFix = fxc.checked; };
   fxl.append(fxc, ' 🧹 Störgeräusche automatisch reparieren (Knackser, Übersteuerung, Brummen). Aussetzer werden nur angezeigt, weil ein Break gewollt sein kann.'); fxl.style.fontSize = '14px'; box.appendChild(fxl);
@@ -2632,8 +2633,8 @@ function albPanel(folder) {
       const lb = el('div', null, 'lb'), a = el('i', null, 'a'), b = el('i', null, 'b'); a.style.left = '0'; a.style.width = X(r.orig.lufs) + '%'; lb.appendChild(a);
       if (r.master) { b.style.left = '0'; b.style.width = X(r.master.lufs) + '%'; lb.appendChild(b); } lb.title = 'Grau: vorher, farbig: Master';
       row.append(lb, el('span', nf(r.orig.lufs) + (r.master ? ' → ' + nf(r.master.lufs) : '') + ' LUFS'));
-      if (hasDrive()) { const ok = inDrive(r), has = !!ALB.mp3[r.id], db = el('button', ok ? '✓ ☁' : '☁', 'drvb' + (ok ? ' on' : '')); db.type = 'button';
-        db.disabled = !has || ALB.busy || ALB.up; db.title = !has ? 'Erst „Ganzes Album mastern“, dann kannst du einzelne Songs nach Drive speichern' : ok ? 'Liegt in Google Drive · tippen = nochmal speichern' : 'Nur diesen Song in Google Drive speichern';
+      if (hasDrive()) { const ok = inDrive(r), has = !!(ALB.mp3[r.id] || r.master), db = el('button', ok ? '✓ ☁' : '☁', 'drvb' + (ok ? ' on' : '')); db.type = 'button';
+        db.disabled = !has || ALB.busy || ALB.up; db.title = !has ? 'Song ist noch nicht gemastert' : ok ? 'Liegt in Google Drive · tippen = nochmal speichern' : 'Nur diesen Song in Google Drive speichern';
         db.setAttribute('aria-label', '„' + r.name + '“ in Google Drive speichern'); db.onclick = () => gdSaveAlbum(folder, [r.id]); row.appendChild(db); }
       v.appendChild(row); });
     box.appendChild(v); }
@@ -2724,7 +2725,8 @@ function renderShelf() {
       const t = el('div', null, 't'); const nb = el('b', r.name); t.appendChild(nb);
       const ck = r.chosen === 'p:Glashaus' ? 'p:Standard' : r.chosen, ch = ck ? label(ck) : r.preset;
       const sm = el('small', (r.master ? '✓ ' + (ch || 'Master') + ' · ' + nf(r.master.lufs) + ' LUFS' : r.orig ? 'Analysiert' + (r.orig.duration ? ' · ' + fmt(r.orig.duration) : '') : 'Neu') + ' · ' + new Date(r.updated || r.created).toLocaleDateString('de-DE'));
-      if (r.folder && (FX.f === '*' || FX.f.startsWith(':'))) sm.appendChild(el('span', '📁 ' + r.folder, 'tag'));
+      if (r.folder && (FX.f === '*' || FX.f.startsWith(':'))) { const tg = el('span', '📁 ' + r.folder, 'tag tagl'); tg.title = 'Album „' + r.folder + '“ öffnen (mastern, herunterladen, in Drive speichern)'; tg.onclick = e => { e.stopPropagation(); FX.f = r.folder; fxSave(); renderShelf(); }; sm.appendChild(tg); }
+      if (inDrive(r)) { const dt = el('span', '☁ in Drive', 'tag tagd'); dt.title = 'Liegt in Google Drive · ' + (r.drive.dir || 'NullPuls Master') + ' · ' + fmtWhen(r.drive.at); sm.appendChild(dt); }
       if (isAlb && ALB.folder === FX.f) { const st = ALB.cur === r.id ? '⚙ läuft …' : ALB.done[r.id] === 'ok' ? '✓ fertig' : ALB.done[r.id] === 'fehlt' ? '⚠ Audio fehlt' : ALB.busy ? '⏳ wartet' : ''; if (st) t.firstChild.appendChild(el('span', st, 'st mute'));
         const rp = ALB.report[r.id]; if (rp) { const parts = [];
           if (rp.clicks[0]) parts.push(rp.clicks[1] >= rp.clicks[0] ? '🧹 ' + rp.clicks[0] + ' Knackser behoben' : '🧹 Knackser ' + rp.clicks[1] + '/' + rp.clicks[0] + ' behoben');
@@ -3467,18 +3469,24 @@ async function gdSaveSong() {
 }
 async function gdSaveAlbum(folder, only) {
   if (ALB.busy || ALB.up) return;
-  const auth = gdAuth(); const tr = albTracks(folder).filter(r => !only || only.includes(r.id)), files = [];
-  tr.forEach(r => { const w = ALB.files[r.id]; if (REST && w && /\.wav$/i.test(w.name)) files.push(w); if (ALB.mp3[r.id]) files.push(ALB.mp3[r.id]); });
-  if (!files.length) return;
-  ALB.folder = folder; ALB.up = true; ALB.msg = '☁ ' + (only ? '„' + tr[0].name + '“' : 'Album') + ' wird in Google Drive gespeichert …'; renderShelf();
-  try { await auth; const dir = await gdFolder(folder); let n = 0;
-    for (const f of files) { n++; const lab = '☁ ' + n + '/' + files.length + ': ' + f.name; ALB.msg = lab; renderShelf();
+  const auth = gdAuth(); const tr = albTracks(folder).filter(r => !only || only.includes(r.id));
+  const what = only ? '„' + tr[0].name + '“' : 'Album';
+  ALB.folder = folder; ALB.up = true; ALB.msg = '☁ ' + what + ' wird für Google Drive vorbereitet …'; renderShelf();
+  try { await auth;
+    // nach dem Neuladen sind die fertigen Dateien weg: dann jeden Song mit seinem eigenen Stil neu rendern
+    const miss = tr.filter(r => !ALB.mp3[r.id]);
+    if (miss.length) { const prev = ALB.style; ALB.style = 'each'; ALB.up = false;
+      try { await albMaster(folder, miss.map(r => r.id)); } finally { ALB.style = prev; ALB.up = true; } }
+    const files = []; tr.forEach(r => { const w = ALB.files[r.id]; if (REST && w && /\.wav$/i.test(w.name)) files.push(w); if (ALB.mp3[r.id]) files.push(ALB.mp3[r.id]); });
+    if (!files.length) throw { message: 'Keine fertigen Dateien. Bitte einmal „Ganzes Album mastern“.' };
+    ALB.folder = folder; ALB.msg = '☁ ' + what + ' wird in Google Drive gespeichert …'; renderShelf();
+    const dir = await gdFolder(folder); let n = 0;
+    for (const f of files) { n++; const lab = '☁ ' + n + '/' + files.length + ': ' + f.name; ALB.msg = lab; ALB.prog = (n - 1) / files.length; renderShelf();
       await DB.upload(f.blob, f.name, /\.wav$/i.test(f.name) ? 'audio/wav' : 'audio/mpeg', dir, p => { ALB.msg = lab + ' · ' + Math.round(p * 100) + ' %'; renderShelf(); }); }
     const now = Date.now(); tr.forEach(r => { if (ALB.mp3[r.id]) { r.drive = { sig: r.mastered || null, at: now, kind: REST ? 'WAV + MP3' : 'MP3', dir: 'NullPuls Master / ' + folder }; if (S && S.id === r.id) S.drive = r.drive; saveMeta(S && S.id === r.id ? S : r); } });
-    ALB.msg = '☁ ' + (only ? '„' + tr[0].name + '“' : 'Album') + ' in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' Dateien).'; if (S) updAdopt();
+    ALB.msg = '☁ ' + what + ' in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' Dateien).'; if (S) updAdopt();
   } catch (e) { ALB.msg = e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e); }
-  ALB.up = false;
-  renderShelf();
+  ALB.up = false; renderShelf();
 }
 const isAudio = f => /^audio\//.test(f.mime) || /\.(wav|mp3|flac|m4a|aiff?|ogg)$/i.test(f.name);
 const isFolder = f => f.mime === 'application/vnd.google-apps.folder';
