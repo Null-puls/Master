@@ -86,14 +86,14 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .alb .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.alb .bar i{display:block;height:100%;background:var(--glass);transition:width .3s}
 .alb .imp input{min-height:40px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:0 10px;font-size:15px;min-width:200px}
 .alv{display:grid;gap:4px;font-size:13px}
-.alv .r{display:grid;grid-template-columns:minmax(0,1fr) 170px 150px auto;gap:8px;align-items:center}
+.alv .r{display:grid;grid-template-columns:minmax(0,1fr) 170px 150px;gap:8px;align-items:center}.alv.hasd .r{grid-template-columns:auto minmax(0,1fr) 170px 150px}
 .alv .r span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alv .lb{position:relative;height:10px;border-radius:99px;background:var(--line)}
 .alv .lb i{position:absolute;top:0;bottom:0;border-radius:99px}
 .alv .lb .a{background:var(--grey)}.alv .lb .b{background:var(--glass);height:6px;top:2px}
 .row .mvb{min-height:30px;min-width:30px;padding:0;font-size:14px}
 .row .st{font-size:12px;margin-left:6px}
-@media (max-width:700px){.alv .r{grid-template-columns:minmax(0,1fr) 110px auto}.alv .r > span:nth-child(3){display:none}}
+@media (max-width:700px){.alv .r{grid-template-columns:minmax(0,1fr) 110px}.alv.hasd .r{grid-template-columns:auto minmax(0,1fr) 110px}.alv .r > span:last-child{display:none}}
 .fxl .emp{padding:20px;color:var(--mute);font-size:15px}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 .row:hover{background:color-mix(in srgb,var(--glass) 6%,transparent)}
@@ -208,7 +208,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .dlpair .primary small{font-size:12px;font-weight:400;opacity:.9}
 .dlpair .primary.gdb{background:var(--panel);border-color:var(--glass);color:var(--ink)}
 .dlpair .primary.gdb.saved{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#0b1220)}.dlpair .primary.gdb.saved small{color:inherit;opacity:.9}
-.alv .r.hasd{}.drvb{min-height:32px;min-width:44px;padding:0 8px;font-size:14px;border-radius:8px}.drvb.on{border-color:var(--ok);color:var(--ok);font-weight:700}
+.alv .r.hasd{}.drvb{min-height:34px;min-width:112px;padding:0 10px;font-size:14px;border-radius:8px;white-space:nowrap}.drvb.on{border-color:var(--ok);color:var(--ok);font-weight:700}
 .tagl{cursor:pointer;text-decoration:underline;text-underline-offset:2px}.tagd{color:var(--ok)!important;border-color:var(--ok)!important}
 .drvok{color:var(--ok);font-weight:600;font-size:14px;margin-top:6px}.savedb{border-color:var(--ok)!important;color:var(--ok)!important;font-weight:700}
 .dlpair .primary.mp3{background:var(--glass);border-color:var(--glass)}
@@ -2629,13 +2629,14 @@ function albPanel(folder) {
   // loudness overview: before (grey) and after (colour), scale -24..-6 LUFS
   const withM = tr.filter(r => r.orig);
   if (withM.length) { const v = el('div', null, 'alv'), X = l => Math.max(0, Math.min(100, (l + 24) / 18 * 100));
-    withM.forEach(r => { const row = el('div', null, 'r'); row.appendChild(el('span', nn(r.track || 0) + ' ' + r.name));
+    if (hasDrive()) v.classList.add('hasd');
+    withM.forEach(r => { const row = el('div', null, 'r'); const nm = el('span', nn(r.track || 0) + ' ' + r.name);
       const lb = el('div', null, 'lb'), a = el('i', null, 'a'), b = el('i', null, 'b'); a.style.left = '0'; a.style.width = X(r.orig.lufs) + '%'; lb.appendChild(a);
       if (r.master) { b.style.left = '0'; b.style.width = X(r.master.lufs) + '%'; lb.appendChild(b); } lb.title = 'Grau: vorher, farbig: Master';
-      row.append(lb, el('span', nf(r.orig.lufs) + (r.master ? ' → ' + nf(r.master.lufs) : '') + ' LUFS'));
-      if (hasDrive()) { const ok = inDrive(r), has = !!(ALB.mp3[r.id] || r.master), db = el('button', ok ? '✓ ☁' : '☁', 'drvb' + (ok ? ' on' : '')); db.type = 'button';
+      if (hasDrive()) { const ok = inDrive(r), has = !!(ALB.mp3[r.id] || r.master), db = el('button', ok ? '✓ In Drive' : '☁ Hochladen', 'drvb' + (ok ? ' on' : '')); db.type = 'button';
         db.disabled = !has || ALB.busy || ALB.up; db.title = !has ? 'Song ist noch nicht gemastert' : ok ? 'Liegt in Google Drive · tippen = nochmal speichern' : 'Nur diesen Song in Google Drive speichern';
         db.setAttribute('aria-label', '„' + r.name + '“ in Google Drive speichern'); db.onclick = () => gdSaveAlbum(folder, [r.id]); row.appendChild(db); }
+      row.append(nm, lb, el('span', nf(r.orig.lufs) + (r.master ? ' → ' + nf(r.master.lufs) : '') + ' LUFS'));
       v.appendChild(row); });
     box.appendChild(v); }
   return box;
