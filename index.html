@@ -208,7 +208,9 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .dlpair .primary small{font-size:12px;font-weight:400;opacity:.9}
 .dlpair .primary.gdb{background:var(--panel);border-color:var(--glass);color:var(--ink)}
 .dlpair .primary.gdb.saved{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#0b1220)}.dlpair .primary.gdb.saved small{color:inherit;opacity:.9}
-.alv .r.hasd{}.drvb{min-height:34px;min-width:112px;padding:0 10px;font-size:14px;border-radius:8px;white-space:nowrap}.drvb.on{border-color:var(--ok);color:var(--ok);font-weight:700}
+.alv .r.hasd{}.drvc{width:22px;height:22px;margin:0 4px;accent-color:var(--glass);cursor:pointer}.drvm{width:22px;text-align:center;color:var(--ok);font-weight:700}
+.seg{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}.seg button{min-height:36px;padding:0 12px}.seg button[aria-pressed=true]{background:var(--glass);border-color:var(--glass);color:light-dark(#fff,#0b1220);font-weight:700}
+#gdFmtRow{margin-top:8px}.drow{margin-top:6px}.drvb.on{border-color:var(--ok);color:var(--ok);font-weight:700}
 .tagl{cursor:pointer;text-decoration:underline;text-underline-offset:2px}.tagd{color:var(--ok)!important;border-color:var(--ok)!important}
 .drvok{color:var(--ok);font-weight:600;font-size:14px;margin-top:6px}.savedb{border-color:var(--ok)!important;color:var(--ok)!important;font-weight:700}
 .dlpair .primary.mp3{background:var(--glass);border-color:var(--glass)}
@@ -288,6 +290,7 @@ label.chk input{width:20px;height:20px}
   <div class="act" id="act">
     <button class="primary" id="adopt" title="Mastern (M)" disabled>Stil oben auswählen</button>
     <div class="dlpair" id="dlPair" hidden><button class="primary dl" id="dlWav" title="WAV speichern (Strg+S)"><span>⬇ WAV</span><small>beste Qualität · für DistroKid</small></button><button class="primary dl mp3" id="dlMp3" title="MP3 speichern (Strg+Shift+S)"><span>⬇ MP3</span><small>320 kbps · zum Teilen</small></button><button class="primary dl gdb" id="gdSave" hidden><span>☁ In Drive</span><small>MP3 in „NullPuls Master“</small></button></div>
+    <div id="gdFmtRow" hidden></div>
     <div class="actinfo"><div class="actsum" id="actSum"></div><button class="linkbtn" id="mp3btn" hidden></button></div>
   </div>
   <div class="status" id="status"></div>
@@ -1834,7 +1837,8 @@ function updAdopt() {
   else if (!done) { b.disabled = false; b.textContent = '⚙ Mastern mit „' + label(k) + '“'; b.title = ''; }
   $('mp3btn').hidden = true; $('gdSave').hidden = !(done && hasDrive());
   { const g = $('gdSave'), ok = done && inDrive(S); g.classList.toggle('saved', ok); g.firstElementChild.textContent = ok ? '✓ In Drive' : '☁ In Drive';
-    g.querySelector('small').textContent = ok ? 'gespeichert · nochmal tippen = neu speichern' : (REST ? 'WAV + MP3' : 'MP3') + ' in „NullPuls Master“'; }
+    g.querySelector('small').textContent = ok ? 'gespeichert · nochmal tippen = neu speichern' : FMTL[dfmt()] + ' in „NullPuls Master“';
+    const fr = $('gdFmtRow'); if (fr) { fr.innerHTML = ''; const fc = done && REST ? fmtCtl(() => updAdopt()) : null; if (fc) fr.appendChild(fc); fr.hidden = !fc; } }
   const sum = $('actSum'); sum.innerHTML = '';
   if (done && S.orig && S.master) {
     sum.append('✓ Gemastert mit '); sum.appendChild(el('b', '„' + label(k) + '“'));
@@ -2617,9 +2621,20 @@ function albPanel(folder) {
   const n3 = tr.filter(r => ALB.mp3[r.id]).length, dl3 = el('button', '⬇ Album als MP3 (' + n3 + '/' + tr.length + ')'); dl3.type = 'button';
   dl3.disabled = !n3 || ALB.busy || !dl; dl3.title = 'Alle gemasterten Songs als MP3 (320 kbps) in einer ZIP, mit Tracknummern'; dl3.onclick = () => albDownload(folder, 'mp3');
   const lab = el('span', 'Stil:', 'mute'); c.append(lab, sl, go, dlb, dl3);
-  const nd = tr.filter(r => ALB.mp3[r.id] && inDrive(r)).length;
-  if (hasDrive()) { const allD = tr.length && tr.every(inDrive); const gb = el('button', allD ? '✓ Alle Songs in Drive (' + nd + '/' + tr.length + ')' : '☁ Alle Songs in Drive (' + tr.length + (REST ? ' · WAV + MP3)' : ' · MP3)')); if (allD) gb.className = 'savedb'; gb.type = 'button'; gb.disabled = !tr.some(r => r.master || ALB.mp3[r.id]) || ALB.busy || ALB.up; gb.title = 'Alle MP3 in Google Drive: NullPuls Master / ' + folder; gb.onclick = () => gdSaveAlbum(folder); c.appendChild(gb); }
   box.appendChild(c);
+  if (hasDrive()) { // Google Drive: Songs auswählen, Format wählen, hochladen
+    const d = el('div', null, 'ac2 drow'), pick = ALB.pick === folder, can = tr.filter(r => r.master || ALB.mp3[r.id]), lock = ALB.busy || ALB.up;
+    if (!pick) { const allD = tr.length && tr.every(inDrive), ob = el('button', allD ? '✓ Alle in Drive · Songs auswählen …' : '☁ In Drive hochladen …', allD ? 'savedb' : ''); ob.type = 'button'; ob.disabled = !can.length || lock;
+      ob.title = 'Songs zum Hochladen anhaken'; ob.onclick = () => { ALB.pick = folder; const todo = can.filter(r => !inDrive(r)); ALB.sel = new Set((todo.length ? todo : can).map(r => r.id)); renderShelf(); }; d.appendChild(ob); }
+    else { const sel = ALB.sel || (ALB.sel = new Set()), ns = can.filter(r => sel.has(r.id)).length;
+      const a = el('button', 'Alle'); a.type = 'button'; a.onclick = () => { can.forEach(r => sel.add(r.id)); renderShelf(); };
+      const n = el('button', 'Keine'); n.type = 'button'; n.onclick = () => { sel.clear(); renderShelf(); };
+      const up = el('button', '☁ ' + ns + ' Song' + (ns === 1 ? '' : 's') + ' hochladen · ' + FMTL[dfmt()] + ' (' + (ns * (dfmt() === 'both' ? 2 : 1)) + (ns * (dfmt() === 'both' ? 2 : 1) === 1 ? ' Datei)' : ' Dateien)'), 'adopt'); up.type = 'button'; up.disabled = !ns || lock;
+      up.onclick = () => { const ids = can.filter(r => sel.has(r.id)).map(r => r.id); ALB.pick = null; gdSaveAlbum(folder, ids.length === tr.length ? null : ids); };
+      const x = el('button', 'Abbrechen'); x.type = 'button'; x.onclick = () => { ALB.pick = null; renderShelf(); };
+      [a, n].forEach(b => { b.disabled = lock; }); d.append(a, n, up, x); }
+    const fc = fmtCtl(() => renderShelf()); if (fc) { if (lock) fc.querySelectorAll('button').forEach(b => { b.disabled = true; }); d.appendChild(fc); }
+    box.appendChild(d); }
   const fxl = el('label'); fxl.style.cssText = 'display:flex;gap:8px;align-items:flex-start;cursor:pointer'; const fxc = el('input'); fxc.type = 'checkbox'; fxc.checked = ALB.autoFix; fxc.disabled = ALB.busy; fxc.onchange = () => { ALB.autoFix = fxc.checked; };
   fxl.append(fxc, ' 🧹 Störgeräusche automatisch reparieren (Knackser, Übersteuerung, Brummen). Aussetzer werden nur angezeigt, weil ein Break gewollt sein kann.'); fxl.style.fontSize = '14px'; box.appendChild(fxl);
   if (ALB.style === 'each') box.appendChild(el('div', 'Jeder Song bekommt den Stil, den du unten in seiner Zeile wählst.', 'mute'));
@@ -2633,9 +2648,11 @@ function albPanel(folder) {
     withM.forEach(r => { const row = el('div', null, 'r'); const nm = el('span', nn(r.track || 0) + ' ' + r.name);
       const lb = el('div', null, 'lb'), a = el('i', null, 'a'), b = el('i', null, 'b'); a.style.left = '0'; a.style.width = X(r.orig.lufs) + '%'; lb.appendChild(a);
       if (r.master) { b.style.left = '0'; b.style.width = X(r.master.lufs) + '%'; lb.appendChild(b); } lb.title = 'Grau: vorher, farbig: Master';
-      if (hasDrive()) { const ok = inDrive(r), has = !!(ALB.mp3[r.id] || r.master), db = el('button', ok ? '✓ In Drive' : '☁ Hochladen', 'drvb' + (ok ? ' on' : '')); db.type = 'button';
-        db.disabled = !has || ALB.busy || ALB.up; db.title = !has ? 'Song ist noch nicht gemastert' : ok ? 'Liegt in Google Drive · tippen = nochmal speichern' : 'Nur diesen Song in Google Drive speichern';
-        db.setAttribute('aria-label', '„' + r.name + '“ in Google Drive speichern'); db.onclick = () => gdSaveAlbum(folder, [r.id]); row.appendChild(db); }
+      if (hasDrive()) { const ok = inDrive(r), has = !!(ALB.mp3[r.id] || r.master);
+        if (ALB.pick === folder) { const cb = el('input'); cb.type = 'checkbox'; cb.className = 'drvc'; cb.checked = has && ALB.sel.has(r.id); cb.disabled = !has;
+          cb.setAttribute('aria-label', '„' + r.name + '“ hochladen'); cb.onchange = () => { cb.checked ? ALB.sel.add(r.id) : ALB.sel.delete(r.id); renderShelf(); }; row.appendChild(cb);
+          nm.style.cursor = has ? 'pointer' : ''; nm.onclick = () => { if (has) { cb.checked = !cb.checked; cb.onchange(); } }; }
+        else { const mk = el('span', ok ? '☁' : '', 'drvm'); if (ok) mk.title = 'Liegt in Google Drive · ' + (r.drive.kind || '') + ' · ' + fmtWhen(r.drive.at); row.appendChild(mk); } }
       row.append(nm, lb, el('span', nf(r.orig.lufs) + (r.master ? ' → ' + nf(r.master.lufs) : '') + ' LUFS'));
       v.appendChild(row); });
     box.appendChild(v); }
@@ -3451,40 +3468,52 @@ async function gdUpload(blob, name, type, parent) {
   const u = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return gdCall('create_file', Object.assign(base, { base64Content: btoa(bin) }));
 }
+let DFMT = 'both'; try { DFMT = localStorage.getItem('np_drvfmt') || 'both'; } catch (e) {}
+const FMTL = { mp3: 'MP3', wav: 'WAV', both: 'WAV + MP3' };
+const dfmt = () => REST ? (FMTL[DFMT] ? DFMT : 'both') : 'mp3';
+function fmtCtl(onch) { // Format für Drive: MP3 · WAV · beides (nur auf der eigenen Seite, über Claude geht nur MP3)
+  if (!REST) return null; const g = el('div', null, 'seg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Format für Google Drive');
+  g.appendChild(el('span', 'Format:', 'mute'));
+  [['mp3', 'MP3'], ['wav', 'WAV'], ['both', 'Beides']].forEach(([k, t]) => { const b = el('button', t); b.type = 'button'; b.setAttribute('aria-pressed', dfmt() === k ? 'true' : 'false');
+    b.title = k === 'mp3' ? 'Nur MP3 (320 kbps, klein, zum Teilen)' : k === 'wav' ? 'Nur WAV (beste Qualität, für DistroKid)' : 'WAV und MP3, zwei Dateien pro Song';
+    b.onclick = () => { DFMT = k; try { localStorage.setItem('np_drvfmt', k); } catch (e) {} if (onch) onch(); }; g.appendChild(b); });
+  return g;
+}
 const fmtWhen = t => { const d = new Date(t); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
 const inDrive = r => !!(r && r.drive && (!r.drive.sig || r.drive.sig === r.mastered));
 async function gdSaveSong() {
   const auth = gdAuth(); const b = $('gdSave'); b.disabled = true;
   try { await auth; } catch (e) { status(gdErr(e)); b.disabled = false; return; }
   const title = safe(S.name).replace(/^NullPuls\s*-?\s*/i, '') || 'Song', base = title + ' (NullPuls Master)', pct = p => ' ' + Math.round(p * 100) + ' %';
-  let mp3, wav; try { status('MP3 wird vorbereitet …'); mp3 = await callM('mp3', { kbps: 320 }); if (REST) { status('WAV wird vorbereitet …'); wav = await callM('wavplain', {}); } }
+  const fm = dfmt(); let mp3, wav; try { if (fm !== 'wav') { status('MP3 wird vorbereitet …'); mp3 = await callM('mp3', { kbps: 320 }); } if (fm !== 'mp3') { status('WAV wird vorbereitet …'); wav = await callM('wavplain', {}); } }
   catch (e) { status('Datei konnte nicht erstellt werden: ' + (e.message || e)); b.disabled = false; return; }
   try {
     const dir = await gdFolder();
     if (wav) await DB.upload(wav, base + '.wav', 'audio/wav', dir, p => status('☁ WAV wird hochgeladen …' + pct(p)));
-    await DB.upload(mp3, base + '.mp3', 'audio/mpeg', dir, p => status('☁ MP3 wird hochgeladen …' + pct(p)));
-    S.drive = { sig: S.mastered, at: Date.now(), kind: wav ? 'WAV + MP3' : 'MP3', dir: 'NullPuls Master' }; saveMeta(S); renderShelf();
-    status('☁ In Google Drive gespeichert: Ordner „NullPuls Master“ → „' + base + (wav ? '“ als WAV und MP3.' : '.mp3“.'));
+    if (mp3) await DB.upload(mp3, base + '.mp3', 'audio/mpeg', dir, p => status('☁ MP3 wird hochgeladen …' + pct(p)));
+    S.drive = { sig: S.mastered, at: Date.now(), kind: FMTL[fm], dir: 'NullPuls Master' }; saveMeta(S); renderShelf();
+    status('☁ In Google Drive gespeichert: Ordner „NullPuls Master“ → „' + base + '“ als ' + FMTL[fm] + '.');
   } catch (e) { status(e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e)); }
   b.disabled = false; updAdopt();
 }
-async function gdSaveAlbum(folder, only) {
+async function gdSaveAlbum(folder, only, fm) {
+  fm = fm || dfmt();
   if (ALB.busy || ALB.up) return;
   const auth = gdAuth(); const tr = albTracks(folder).filter(r => !only || only.includes(r.id));
-  const what = only ? '„' + tr[0].name + '“' : 'Album';
+  const what = only && only.length === 1 ? '„' + tr[0].name + '“' : only ? tr.length + ' Songs' : 'Album';
   ALB.folder = folder; ALB.up = true; ALB.msg = '☁ ' + what + ' wird für Google Drive vorbereitet …'; renderShelf();
   try { await auth;
     // nach dem Neuladen sind die fertigen Dateien weg: dann jeden Song mit seinem eigenen Stil neu rendern
     const miss = tr.filter(r => !ALB.mp3[r.id]);
     if (miss.length) { const prev = ALB.style; ALB.style = 'each'; ALB.up = false;
       try { await albMaster(folder, miss.map(r => r.id)); } finally { ALB.style = prev; ALB.up = true; } }
-    const files = []; tr.forEach(r => { const w = ALB.files[r.id]; if (REST && w && /\.wav$/i.test(w.name)) files.push(w); if (ALB.mp3[r.id]) files.push(ALB.mp3[r.id]); });
+    const files = []; tr.forEach(r => { const w = ALB.files[r.id]; if (fm !== 'mp3' && w && /\.wav$/i.test(w.name)) files.push(w); if (fm !== 'wav' && ALB.mp3[r.id]) files.push(ALB.mp3[r.id]); });
     if (!files.length) throw { message: 'Keine fertigen Dateien. Bitte einmal „Ganzes Album mastern“.' };
     ALB.folder = folder; ALB.msg = '☁ ' + what + ' wird in Google Drive gespeichert …'; renderShelf();
     const dir = await gdFolder(folder); let n = 0;
     for (const f of files) { n++; const lab = '☁ ' + n + '/' + files.length + ': ' + f.name; ALB.msg = lab; ALB.prog = (n - 1) / files.length; renderShelf();
       await DB.upload(f.blob, f.name, /\.wav$/i.test(f.name) ? 'audio/wav' : 'audio/mpeg', dir, p => { ALB.msg = lab + ' · ' + Math.round(p * 100) + ' %'; renderShelf(); }); }
-    const now = Date.now(); tr.forEach(r => { if (ALB.mp3[r.id]) { r.drive = { sig: r.mastered || null, at: now, kind: REST ? 'WAV + MP3' : 'MP3', dir: 'NullPuls Master / ' + folder }; if (S && S.id === r.id) S.drive = r.drive; saveMeta(S && S.id === r.id ? S : r); } });
+    const now = Date.now(); tr.forEach(r => { if (ALB.mp3[r.id] || ALB.files[r.id]) { r.drive = { sig: r.mastered || null, at: now, kind: FMTL[fm], dir: 'NullPuls Master / ' + folder }; if (S && S.id === r.id) S.drive = r.drive; saveMeta(S && S.id === r.id ? S : r); } });
     ALB.msg = '☁ ' + what + ' in Google Drive gespeichert: „NullPuls Master / ' + folder + '“ (' + files.length + ' Dateien).'; if (S) updAdopt();
   } catch (e) { ALB.msg = e && (e.code === 'too_big' || e.code === 'no_files') ? e.message : gdErr(e); }
   ALB.up = false; renderShelf();
