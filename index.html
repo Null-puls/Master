@@ -33,10 +33,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 <style>
 .top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
 .topr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.topr button{min-height:38px;padding:0 14px;font-size:14px}
-#keys{max-width:min(560px,calc(100vw - 24px));width:100%;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-#keys::backdrop{background:rgba(0,0,0,.45)}#keys .kh{display:flex;justify-content:space-between;align-items:center}#keys .kh b{font:800 24px/1.1 "Sofia Sans Condensed",sans-serif}
-#keys p{font-size:14px;margin:6px 0 10px}#keys table{width:100%;border-collapse:collapse;font-size:15px}#keys td,#keys th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-#keys th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding-top:14px}#keys td:first-child{white-space:nowrap;width:1%;padding-right:14px}
+#guide,#keys{max-height:calc(100vh - 32px);overflow:auto;max-width:min(560px,calc(100vw - 24px));width:100%;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#guide::backdrop,#keys::backdrop{background:rgba(0,0,0,.45)}#guide .kh,#keys .kh{display:flex;justify-content:space-between;align-items:center}#guide .kh b,#keys .kh b{font:800 24px/1.1 "Sofia Sans Condensed",sans-serif}
+#keys p{font-size:14px;margin:6px 0 10px}#guide table,#keys table{width:100%;border-collapse:collapse;font-size:15px}#guide td,#guide th,#keys td,#guide th,#keys th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#keys th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding-top:14px}#guide td:first-child,#keys td:first-child{white-space:nowrap;width:1%;padding-right:14px}
 kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;font:600 13px/1.5 ui-monospace,monospace;background:var(--panel)}
 .khint{font-size:13px;margin-top:6px}.khint kbd{font-size:12px}
 @media (hover:none) and (pointer:coarse){.khint{display:none}}
@@ -126,6 +126,26 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
   <div><h1>NullPuls Master</h1><div class="mute">Song reinziehen, Versionen am ganzen Song vergleichen, übernehmen, exportieren</div></div>
   <div class="topr"><button type="button" id="keysBtn" aria-haspopup="dialog" title="Alle Tastenkürzel anzeigen (Taste ?)">⌨ Tastenkürzel</button><div class="mute" id="storeNote" style="font-size:14px"></div></div>
 </div>
+<dialog id="guide" aria-label="Hilfe">
+  <div class="kh"><b>❓ So geht's</b><button type="button" id="guideX" aria-label="Schließen">✕</button></div>
+  <table>
+    <tr><th colspan="2">Ein Song</th></tr>
+    <tr><td>1</td><td>Song reinziehen, auf „Datei auswählen“ tippen oder <b>☁ Aus Google Drive öffnen</b></td></tr>
+    <tr><td>2</td><td>Oben einen <b>Stil</b> antippen und anhören. Mit <b>0</b> hörst du das Original, mit <b>1–9</b> die Stile.</td></tr>
+    <tr><td>3</td><td><b>⚙ Mastern</b>, danach prüft der Qualitätscheck alles (8 Punkte)</td></tr>
+    <tr><td>4</td><td><b>⬇ WAV</b> (für DistroKid), <b>⬇ MP3</b> (zum Teilen) oder <b>☁ In Drive</b></td></tr>
+    <tr><th colspan="2">Ein Album</th></tr>
+    <tr><td>1</td><td><b>📁 Ganzen Ordner als Album wählen</b> oder mehrere Songs aus Drive öffnen</td></tr>
+    <tr><td>2</td><td>Links den Album-Ordner antippen, Stil wählen, <b>⚙ Ganzes Album mastern</b></td></tr>
+    <tr><td>3</td><td><b>⬇ Album als WAV/MP3</b> (ZIP) oder <b>☁ In Drive hochladen …</b>, Songs anhaken, Format wählen</td></tr>
+    <tr><th colspan="2">Störgeräusche</th></tr>
+    <tr><td>🧹</td><td>Der Scan findet Knackser, Übersteuerung, Brummen und Aussetzer. Ein Klick auf eine Zeitangabe spielt die Stelle ab. Behobenes wird grün.</td></tr>
+    <tr><td>🎛</td><td><b>Experten-Modus</b> für Stimm-Effekte, <b>Spektral-Ansicht</b> zum gezielten Wegmalen von Störungen</td></tr>
+    <tr><th colspan="2">Gut zu wissen</th></tr>
+    <tr><td>💾</td><td>Deine Songs bleiben in diesem Browser gespeichert. Auf einem anderen Gerät holst du sie aus Google Drive.</td></tr>
+    <tr><td>⌨</td><td><button type="button" id="guideKeys">Alle Tastenkürzel anzeigen</button></td></tr>
+  </table>
+</dialog>
 <dialog id="keys" aria-label="Tastenkürzel">
   <div class="kh"><b>⌨ Tastenkürzel</b><button type="button" id="keysX" aria-label="Schließen">✕</button></div>
   <p class="mute">Alles geht weiter ganz normal per Mausklick oder Antippen. Die Tasten sind nur eine Abkürzung. Sie wirken nicht, solange du in ein Textfeld schreibst.</p>
@@ -3333,7 +3353,11 @@ async function applySpec(edits, silent) {
 /* ---------- Tastenkürzel (zusätzlich zur Maus) ---------- */
 const keysDlg = $('keys');
 function openKeys() { try { keysDlg.showModal(); } catch (e) { keysDlg.setAttribute('open', ''); } }
-$('keysBtn').onclick = openKeys; $('keysX').onclick = () => keysDlg.close();
+$('keysBtn').onclick = openKeys;
+const guideDlg = $('guide');
+function openGuide() { try { guideDlg.showModal(); } catch (e) { guideDlg.setAttribute('open', ''); } }
+$('guideX').onclick = () => guideDlg.close(); guideDlg.addEventListener('click', e => { if (e.target === guideDlg) guideDlg.close(); });
+$('guideKeys').onclick = () => { guideDlg.close(); openKeys(); }; $('keysX').onclick = () => keysDlg.close();
 keysDlg.addEventListener('click', e => { if (e.target === keysDlg) keysDlg.close(); });
 function kbClick(id) { const b = $(id); if (b && !b.disabled && !b.hidden && b.offsetParent !== null) { b.click(); return true; } return false; }
 document.addEventListener('keydown', e => {
@@ -3341,7 +3365,7 @@ document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) && !(tag === 'INPUT' && /^(checkbox|radio|range|button)$/.test(t.type))) return;
   if (t && t.isContentEditable) return;
-  if (keysDlg.open && e.key !== '?') return;
+  if (keysDlg.open && e.key !== '?') return; if (guideDlg.open) return;
   if (!$('help').hidden && t && t.closest && t.closest('#help')) return;
   const k = e.key, ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && !e.altKey && (k === 's' || k === 'S')) { e.preventDefault(); if (e.shiftKey) kbClick('dlMp3') || status('Erst mastern, dann speichern.'); else kbClick('dlWav') || status('Erst mastern, dann speichern.'); return; }
@@ -3612,12 +3636,10 @@ $('storeNote').textContent = 'Regal wird geladen …';
     $('xwavLabel') && ($('xwavLabel').textContent = '');
     document.querySelectorAll('.only-claude').forEach(e => e.hidden = true);
     document.querySelectorAll('.only-offline').forEach(e => e.hidden = false);
-    // Hilfe-Bot läuft über Claude: Button öffnet die Online-Version der App, dort ist der Bot drin
-    const hb = $('helpBtn'); hb.hidden = false; hb.title = 'Öffnet NullPuls Master online in Claude, dort ist der Hilfe-Bot drin (Internet nötig)';
-    const hl = hb.querySelector('span'); if (hl) hl.textContent = hl.textContent.replace(/\s*\(online\)$/, '') + ' (online)';
-    hb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault();
-      window.open('https://claude.ai/artifact/WKkabN1CDFAjc81LZxwwpQ', '_blank', 'noopener');
-      status('Der Hilfe-Bot öffnet sich online in Claude. Lade den Song dort hoch, dann kann der Bot ihn sehen.'); }, true);
+    // ohne Claude kein Hilfe-Bot: der Knopf öffnet eine eingebaute Kurzanleitung
+    const hb = $('helpBtn'); hb.hidden = false; hb.title = 'Kurzanleitung: so geht Mastern, Album und Google Drive';
+    const hl = hb.querySelector('span'); if (hl) hl.textContent = 'Hilfe';
+    hb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); openGuide(); }, true);
   }
   try { const w = window.claude; if (w && w.use) {
     const [d, u, l, sm, mc] = await Promise.all([w.use('db'), w.use('user'), w.use('downloads'), w.use('sample'), w.use('mcp').catch(() => null)]);
